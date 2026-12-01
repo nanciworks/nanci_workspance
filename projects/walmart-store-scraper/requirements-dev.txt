@@ -1,0 +1,5 @@
+# 开发 / 测试依赖
+pytest>=8
+fakeredis>=2.30
+freezegun>=1.5
+httpx>=0.27

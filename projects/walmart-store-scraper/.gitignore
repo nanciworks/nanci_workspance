@@ -1,28 +1,77 @@
-# Environment & Secrets
-.env
-.env.*
-*.cookie
-cookies.json
-
 # Python
 __pycache__/
 *.py[cod]
+*.egg-info/
 .venv/
 venv/
-.pytest_cache/
 
-# Node
-node_modules/
+# 浏览器 profile（含登录态、Cookie）
+browser_profile/
+browser_profile_1688/
+browser_profile_*/
+.chrome_profile*
 
-# Output & Logs
-output/
-exports/
-*.csv
-*.xlsx
+# 数据与日志
+data/
+logs/
 *.log
 
-# OS / IDE
-.DS_Store
-Thumbs.db
+# 临时截图与调试文件
+data/screenshots/
+data/1688_images/
+*.tmp
+
+# 敏感配置（如单独保存的凭据文件）
+config/credentials.json
+config/alexa_db.json
+config/yingdao_db.json
+config/walmart_cookies.json
+config/all_ips.txt
+config/proxies.txt
+config/proxies_新批次.txt
+config/extra_segments.json
+legacy/amazon_seat_system/config/settings.py
+.env
+
+# API 设计参考项目（含日志/凭据，不入库）
+alexa_chat/
+
+# 历史子系统（legacy/amazon_seat_system）运行时大目录
+legacy/amazon_seat_system/chrome/
+legacy/amazon_seat_system/images/
+legacy/amazon_seat_system/output/
+legacy/amazon_seat_system/seller_spirit/
+legacy/amazon_seat_system/数据来源/
+
+# 第三方打包资源（嵌套 git 仓库 / zip 归档 / 解压目录）
+reverse-skill/
+reverse-skill-1.0.1/
+reverse-skill-1.0.1.zip
+
+# IDE
 .vscode/
 .idea/
+.trae/
+
+# 备份目录
+backups/
+
+# 统一虚拟环境（run.bat 优先使用）
+.venv/
+
+# 代理池 / IP 资产（含 SS 口令，禁止入库）
+config/*.txt
+config/scan_*.json
+config/batch_*.json
+config/pending_*.json
+config/*_result.json
+
+# FRP 内网穿透（frpc 二进制 + auth token + 真实域名/IP）
+frp-tunnel/frp/
+frp-tunnel/*.png
+*.exe
+
+# 采集产出样本（含真实店铺数据）
+samples/
+results/*.json
+results/exports/

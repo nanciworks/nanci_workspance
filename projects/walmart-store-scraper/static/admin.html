@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沃尔玛采集监控面板</title>
+<style>
+  :root{
+    --blue:#0071dc; --blue-d:#005bb0; --bg:#f4f6f9; --card:#fff; --line:#e6eaf0;
+    --text:#1b2430; --muted:#6b7785; --green:#0a7d32; --green-bg:#e7f6ec;
+    --red:#c02626; --red-bg:#fdecec; --amber:#a35f00; --amber-bg:#fff4e0;
+    --gray-bg:#eef1f5; --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",Roboto,sans-serif;
+       font-size:14px;display:flex;flex-direction:column;overflow:hidden}
+  .wrap{flex:1;display:flex;flex-direction:column;min-height:0;width:100%;
+        max-width:none;padding:14px 18px 16px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+         margin-bottom:14px;flex:none}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:34px;height:34px;border-radius:9px;background:var(--blue);color:#fff;
+        display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+  h1{font-size:17px;margin:0}
+  .sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  select,input[type=text]{border:1px solid var(--line);background:#fff;border-radius:8px;
+        padding:7px 10px;font-size:13px;color:var(--text);outline:none}
+  select:focus,input:focus{border-color:var(--blue)}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;
+       font-size:13px;cursor:pointer;color:var(--text);transition:.15s}
+  .btn:hover{border-color:var(--blue);color:var(--blue)}
+  .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn.primary:hover{background:var(--blue-d)}
+  .badge{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--gray-bg);color:var(--muted)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;
+         margin-bottom:14px;flex:none}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;box-shadow:var(--shadow)}
+  .stat .num{font-size:26px;font-weight:700;line-height:1.1}
+  .stat .lbl{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .stat.green .num{color:var(--green)} .stat.red .num{color:var(--red)} .stat.blue .num{color:var(--blue)}
+  .stat.amber .num{color:var(--amber)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:12px;
+         box-shadow:var(--shadow);overflow:hidden;flex:1;display:flex;flex-direction:column;min-height:0}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+              padding:10px 16px;border-bottom:1px solid var(--line);flex:none}
+  .tabs{display:flex;gap:6px}
+  .tab{border:none;background:transparent;padding:9px 14px;border-radius:9px;cursor:pointer;
+       font-size:13.5px;color:var(--muted);font-weight:600}
+  .tab.active{background:#e8f1fd;color:var(--blue)}
+  #tab-tasks,#tab-pool{flex:1;display:flex;flex-direction:column;min-height:0}
+  .tablewrap{flex:1;overflow:auto;min-height:0}
+  table{width:100%;border-collapse:collapse;min-width:860px}
+  th,td{padding:11px 16px;text-align:left;font-size:13.5px;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{background:#fafbfc;color:var(--muted);font-weight:600;font-size:12.5px;position:sticky;top:0;z-index:1}
+  tbody tr{cursor:pointer;transition:background .1s}
+  tbody tr:hover{background:#f7fafd}
+  .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600}
+  .pill.pending{background:var(--gray-bg);color:var(--muted)}
+  .pill.running{background:#e8f1fd;color:var(--blue)}
+  .pill.success{background:var(--green-bg);color:var(--green)}
+  .pill.failed{background:var(--red-bg);color:var(--red)}
+  .pill.cancelled{background:#f3f0fa;color:#6b4bb5}
+  .filters{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;
+        font-size:12px;cursor:pointer;color:var(--muted)}
+  .chip.active{background:var(--blue);border-color:var(--blue);color:#fff}
+  .chip .n{opacity:.75;margin-left:4px}
+  .pager{display:flex;align-items:center;gap:10px;justify-content:center;padding:10px;flex:none}
+  .pager button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+  .pager button:disabled{opacity:.4;cursor:not-allowed}
+  .empty{color:var(--muted);text-align:center;padding:28px}
+  .muted{color:var(--muted)}
+  .bar{height:6px;border-radius:99px;background:var(--gray-bg);overflow:hidden;min-width:90px}
+  .bar>i{display:block;height:100%;background:var(--green);border-radius:99px}
+  tr.expandable td:first-child{position:relative}
+  .caret{display:inline-block;width:12px;color:var(--muted);transition:transform .15s}
+  tr.open .caret{transform:rotate(90deg)}
+  .iprow td{background:#fbfcfe}
+  .ipchips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
+  .ipchip{font-family:Consolas,monospace;font-size:11.5px;padding:3px 7px;border-radius:6px;
+          background:var(--green-bg);color:var(--green);border:1px solid #c9ecd5}
+  .ipchip.cool{background:var(--red-bg);color:var(--red);border-color:#f5c9c9}
+  .ipchip .c{opacity:.75;margin-left:4px}
+  .modal{display:none;position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:1000;overflow-y:auto;padding:20px}
+  .modal.open{display:block}
+  .sheet{background:#fff;width:min(1180px,96vw);margin:0 auto;border-radius:14px;box-shadow:0 20px 60px rgba(15,23,42,.28)}
+  .sheet-head{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);
+              display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-radius:14px 14px 0 0;z-index:2}
+  .sheet-head h2{font-size:15px;margin:0;display:flex;align-items:center;gap:8px}
+  .x{border:none;background:var(--gray-bg);width:32px;height:32px;border-radius:9px;cursor:pointer;font-size:16px;color:var(--muted)}
+  .x:hover{background:#e2e7ee}
+  .sheet-body{padding:16px 18px 22px}
+  .kv{display:grid;grid-template-columns:110px 1fr;gap:6px 12px;font-size:12.5px;margin-bottom:12px}
+  .kv .k{color:var(--muted)}
+  .kv .v{word-break:break-all}
+  code,.mono{font-family:Consolas,monospace;font-size:12px}
+  .err{background:var(--red-bg);color:var(--red);border:1px solid #f5c9c9;border-radius:9px;
+       padding:10px 12px;font-size:12.5px;white-space:pre-wrap;margin:10px 0}
+  textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:9px;padding:10px;
+           font-family:Consolas,monospace;font-size:12px;resize:vertical;background:#fbfcfe}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px;
+        max-height:52vh;overflow-y:auto;padding:2px}
+  .pcard{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .pcard img{width:100%;height:132px;object-fit:contain;background:#fafbfc;display:block}
+  .pcard .t{font-size:12px;padding:7px 8px 2px;max-height:3.4em;overflow:hidden;line-height:1.35}
+  .pcard .m{font-size:11.5px;color:var(--muted);padding:0 8px 8px}
+  .pcard a{color:var(--blue);text-decoration:none}
+  .section-t{font-size:13px;font-weight:700;margin:18px 0 8px;display:flex;align-items:center;gap:8px}
+  details{margin-top:14px}
+  summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:12.5px}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:10px;padding:12px;overflow:auto;
+      max-height:42vh;font-size:11.5px;font-family:Consolas,monospace}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+         background:#0f172a;color:#fff;padding:9px 16px;border-radius:9px;font-size:12.5px;
+         opacity:0;transition:.2s;pointer-events:none;z-index:2000}
+  .toast.show{opacity:1;transform:translateX(-50%)}
+  .api-doc{padding:16px 18px 24px;display:flex;flex-direction:column;gap:14px}
+  .api-card{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+  .api-card h3{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .api-card .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:#e8f1fd;color:var(--blue)}
+  .api-card .tag.green{background:var(--green-bg);color:var(--green)}
+  .api-card .tag.amber{background:var(--amber-bg);color:var(--amber)}
+  .api-card .desc{color:var(--muted);font-size:12.5px;margin-bottom:8px;line-height:1.6}
+  .api-card .code{position:relative}
+  .api-card pre{margin:0;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:11px 13px;
+                font-size:12px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+  .api-card .copy{position:absolute;right:8px;top:8px;border:none;border-radius:7px;padding:4px 9px;
+                  font-size:11.5px;background:#334155;color:#e2e8f0;cursor:pointer}
+  .api-card .copy:hover{background:#475569}
+  .api-card .uri{font-family:Consolas,monospace;font-size:12px;color:var(--blue);margin-bottom:6px}
+  .refresh-note{font-size:11.5px;color:var(--muted)}
+  @media(max-width:720px){
+    body{overflow:auto}
+    .wrap{height:auto;min-height:100%}
+    .kv{grid-template-columns:1fr}
+    .wrap{padding:14px 12px 40px}
+    .tablewrap{overflow:auto}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">W</div>
+      <div>
+        <h1>沃尔玛店铺采集监控</h1>
+        <div class="sub">任务队列 · 采集结果 · 节点健康池</div>
+      </div>
+    </div>
+    <div class="tools">
+      <span class="refresh-note" id="refresh-note">自动刷新</span>
+      <select id="refresh-sel" onchange="setRefresh()">
+        <option value="5000">5 秒</option>
+        <option value="10000" selected>10 秒</option>
+        <option value="30000">30 秒</option>
+        <option value="0">关闭</option>
+      </select>
+      <button class="btn" onclick="refresh(true)">刷新</button>
+    </div>
+  </header>
+
+  <div class="cards" id="summary"></div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="tabs">
+        <button class="tab active" data-tab="tasks" onclick="switchTab('tasks')">采集任务</button>
+        <button class="tab" data-tab="pool" onclick="switchTab('pool')">节点健康池</button>
+        <button class="tab" data-tab="api" onclick="switchTab('api')">API 调用说明</button>
+      </div>
+      <div class="filters" id="filters"></div>
+    </div>
+
+    <!-- 任务 -->
+    <div id="tab-tasks">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>ID</th><th>店铺</th><th>模式</th><th>状态</th><th>商品</th><th>耗时</th><th>创建时间</th></tr></thead>
+          <tbody id="task-body"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pager"></div>
+    </div>
+
+    <!-- 节点池 -->
+    <div id="tab-pool" style="display:none">
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>段</th><th>地区 / 时区</th><th>可用 / 总数</th><th>健康度</th><th>冷却</th><th>成功</th><th>失败</th><th>最长冷却</th></tr></thead>
+          <tbody id="pool-body"></tbody>
+        </table>
+      </div>
+      <div class="pager" id="pool-foot"></div>
+      <div style="border-top:1px solid var(--line);flex:none;max-height:190px;overflow:auto;padding:10px 16px 12px">
+        <div class="section-t" style="margin:0 0 8px">最近事件
+          <span class="muted" style="font-weight:400;font-size:12px">（SSE 实时追加；刷新后从事件库回放最近 30 条）</span>
+        </div>
+        <div class="ipchips" id="event-feed"></div>
+      </div>
+    </div>
+
+    <!-- API 调用说明 -->
+    <div id="tab-api" style="display:none;flex:1;overflow:auto;min-height:0">
+      <div class="api-doc" id="api-doc"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 工具 ================= */
+const $ = id => document.getElementById(id);
+function esc(s){return String(s ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function fmtCool(sec){sec=Math.round(sec||0);if(sec<=0)return '-';if(sec>=3600)return (sec/3600).toFixed(1)+'h';if(sec>=60)return Math.round(sec/60)+'m';return sec+'s';}
+function fmtDur(sec){if(sec==null)return '-';if(sec<60)return sec.toFixed(1)+'s';return Math.floor(sec/60)+'m'+(Math.round(sec%60))+'s';}
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1600);}
+
+/* ================= 状态 ================= */
+const STATUSES=['','pending','running','success','failed','cancelled'];
+const STATUS_LABEL={pending:'排队',running:'采集中',success:'成功',failed:'失败',cancelled:'已取消'};
+let curTab='tasks', curStatus='', curPage=1, poolData=null, taskData=null;
+let refreshMs=10000, timer=null, lastRefresh=Date.now();
+const PAGE_SIZE=50;
+
+/* ================= 页签 ================= */
+function switchTab(tab){
+  curTab=tab;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  $('tab-tasks').style.display = tab==='tasks'?'':'none';
+  $('tab-pool').style.display = tab==='pool'?'':'none';
+  $('tab-api').style.display = tab==='api'?'':'none';
+  $('filters').style.display = tab==='tasks'?'':'none';
+  if(tab==='api'){ renderApiDoc(); return; }
+  if(tab==='pool'){ loadRecentEvents(); }
+  refresh();
+}
+
+/* ================= API 调用说明 ================= */
+function renderApiDoc(){
+  const o = window.location.origin;
+  const rows = [
+    {tag:'一次调用直出结果 · 推荐', cls:'green', title:'同步等待模式',
+     desc:'提交后服务端阻塞等待采集完成（最长 wait_seconds 秒），直接返回完整结果。适合脚本、其他电脑、任意 HTTP 客户端。',
+     code:`curl "${o}/api/walmart/collect?store_url=101567244&wait_seconds=900"`},
+    {tag:'异步任务 · 最稳', cls:'', title:'提交 + 轮询模式（202 + Location）',
+     desc:'立即返回 202 和 task_id，之后轮询任务状态。断线/重启不丢任务，适合批量调度和长时间采集。',
+     code:`curl -X POST ${o}/api/walmart/collect -H "Content-Type: application/json" -d "{\\"store_url\\":\\"101567244\\"}"
+# → 202 {"task_id":12,...}  Header: Location: /api/walmart/tasks/12
+curl ${o}/api/walmart/tasks/12`},
+    {tag:'结果导出 · 最省', cls:'green', title:'只要全部产品图片链接',
+     desc:'任务成功后，一次请求导出全部图片链接：txt（每行一条）/ csv（标题+链接+价格）/ json。无需遍历商品。',
+     code:`curl "${o}/api/walmart/tasks/12/images?format=txt"
+curl "${o}/api/walmart/tasks/12/images?format=csv" -o products.csv
+curl "${o}/api/walmart/tasks/12/products?limit=100&offset=0"`},
+    {tag:'回调 · 无轮询', cls:'amber', title:'Webhook 回调模式',
+     desc:'提交时带 callback_url，任务完成或失败后服务端主动 POST 结果 JSON 到该地址。适合对接你自己的系统。',
+     code:`curl -X POST ${o}/api/walmart/collect -H "Content-Type: application/json" \\
+  -d "{\\"store_url\\":\\"101567244\\",\\"callback_url\\":\\"http://你的服务器:9000/hook\\"}"`},
+    {tag:'参数 · 幂等', cls:'', title:'常用参数与去重',
+     desc:'mode=all/tagged；max_pages=翻页上限（不传=翻到空店）；page_wait=翻页间隔秒；exclude_clothing=排除服装；download=true 下载图片。同店铺已有进行中任务默认复用（reused=true），加 force=true 强制新建；最近成功结果可缓存复用（cache=true）。',
+     code:`curl "${o}/api/walmart/collect?store_url=101567244&mode=tagged&max_pages=3&page_wait=45&force=true&wait_seconds=1200"`},
+    {tag:'本机客户端 · 零依赖', cls:'', title:'client.py / 命令行',
+     desc:'其他电脑只需拷贝 client.py 一个文件（纯标准库）：自动提交+轮询+保存结果；也可用本机命令行单店采集。',
+     code:`python client.py collect 101567244 --server ${o}
+python client.py status 12 --server ${o}
+python main.py collect 101567244 --max-pages 3 --page-wait 45`},
+    {tag:'调试', cls:'', title:'Swagger / 本地面板',
+     desc:'FastAPI 自动生成的交互式接口文档：',
+     code:`${o}/docs`},
+  ];
+  $('api-doc').innerHTML = rows.map((r,i)=>`
+    <div class="api-card">
+      <h3><span class="tag ${r.cls}">${esc(r.tag)}</span>${esc(r.title)}</h3>
+      <div class="desc">${esc(r.desc)}</div>
+      <div class="code">
+        <button class="copy" onclick="copyCode(${i})">复制</button>
+        <pre id="code-${i}">${esc(r.code)}</pre>
+      </div>
+    </div>`).join('');
+  window._apiRows = rows;
+}
+function copyCode(i){
+  const r = (window._apiRows||[])[i];
+  if(!r) return;
+  const ok = () => toast('已复制');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(r.code).then(ok).catch(()=>fallbackCopy(r.code,ok));
+  } else fallbackCopy(r.code, ok);
+}
+function fallbackCopy(text, ok){
+  const ta=document.createElement('textarea');
+  ta.value=text; document.body.appendChild(ta); ta.select();
+  try{document.execCommand('copy'); ok();}catch(e){toast('复制失败');}
+  document.body.removeChild(ta);
+}
+
+/* ================= 刷新 ================= */
+function setRefresh(){
+  refreshMs=parseInt($('refresh-sel').value,10);
+  if(timer){clearInterval(timer);timer=null;}
+  if(refreshMs>0){timer=setInterval(()=>refresh(),refreshMs);}
+  $('refresh-note').textContent = refreshMs>0 ? ('自动刷新 '+refreshMs/1000+'s') : '自动刷新已关闭';
+}
+function refresh(manual){
+  lastRefresh=Date.now();
+  if(manual) toast('已刷新');
+  if(curTab==='tasks') loadTasks(); else loadPool();
+  loadSummary();
+}
+
+/* ================= 汇总 ================= */
+async function loadSummary(){
+  try{
+    const r=await fetch('/api/walmart/tasks?limit=1');
+    const d=await r.json();
+    const c=d.counts||{};
+    const total=Object.values(c).reduce((a,b)=>a+b,0);
+    const succ=c.success||0, fail=c.failed||0;
+    const rate = (succ+fail)>0 ? (succ/(succ+fail)*100).toFixed(1)+'%' : '-';
+    let poolCard='-';
+    try{
+      if(curTab==='pool'&&poolData) poolCard=poolData.available+' / '+poolData.loaded_total;
+      else{
+        const pr=await fetch('/api/walmart/proxies'); const pd=await pr.json();
+        poolData=pd; poolCard=pd.available+' / '+pd.loaded_total;
+      }
+    }catch(e){}
+    $('summary').innerHTML=`
+      <div class="stat blue"><div class="num">${total}</div><div class="lbl">任务总数</div></div>
+      <div class="stat green"><div class="num">${succ}</div><div class="lbl">成功</div></div>
+      <div class="stat red"><div class="num">${fail}</div><div class="lbl">失败</div></div>
+      <div class="stat amber"><div class="num">${(c.running||0)+(c.pending||0)}</div><div class="lbl">进行中 / 排队</div></div>
+      <div class="stat"><div class="num">${rate}</div><div class="lbl">成功率</div></div>
+      <div class="stat green"><div class="num">${poolCard}</div><div class="lbl">可用节点 / 总数</div></div>`;
+  }catch(e){}
+}
+
+/* ================= 任务 ================= */
+function renderFilters(){
+  const c=(taskData&&taskData.counts)||{};
+  $('filters').innerHTML =
+    `<button class="chip ${curStatus===''?'active':''}" onclick="setStatus('')">全部<span class="n">${Object.values(c).reduce((a,b)=>a+b,0)}</span></button>`+
+    STATUSES.slice(1).map(s=>`<button class="chip ${curStatus===s?'active':''}" onclick="setStatus('${s}')">${STATUS_LABEL[s]}<span class="n">${c[s]||0}</span></button>`).join('')+
+    `<input type="text" id="q" placeholder="搜索店铺 / ID" style="margin-left:6px;width:150px" oninput="renderTaskRows()" value="${esc(window._q||'')}">`;
+}
+function setStatus(s){curStatus=s;curPage=1;loadTasks();}
+
+async function loadTasks(){
+  const offset=(curPage-1)*PAGE_SIZE;
+  const url='/api/walmart/tasks?limit='+PAGE_SIZE+'&offset='+offset+(curStatus?'&status='+curStatus:'');
+  try{
+    const r=await fetch(url); const d=await r.json();
+    taskData=d; renderFilters(); renderTaskRows();
+  }catch(e){}
+}
+function renderTaskRows(){
+  const q=(window._q||'').trim().toLowerCase();
+  const items=(taskData&&taskData.items||[]).filter(t=>{
+    if(!q) return true;
+    return String(t.id).includes(q) || String(t.seller_id||'').includes(q) || String(t.store_input||'').toLowerCase().includes(q);
+  });
+  const total=(taskData&&taskData.total)||0;
+  const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  $('pager').innerHTML = total<=PAGE_SIZE ? '' :
+    `<button onclick="goPage(${curPage-1})" ${curPage<=1?'disabled':''}>‹ 上一页</button>
+     <span class="muted">第 ${curPage} / ${pages} 页（共 ${total} 条）</span>
+     <button onclick="goPage(${curPage+1})" ${curPage>=pages?'disabled':''}>下一页 ›</button>`;
+  $('task-body').innerHTML = items.length ? items.map(t=>{
+    const dur = t.result && t.result.cost_seconds!=null ? fmtDur(t.result.cost_seconds) : '-';
+    return `<tr onclick="showTask(${t.id})">
+      <td class="mono">#${t.id}</td>
+      <td>${esc(t.seller_id||t.store_input)}</td>
+      <td>${esc((t.params||{}).mode||'-')}</td>
+      <td><span class="pill ${t.status}">${STATUS_LABEL[t.status]||t.status}</span></td>
+      <td>${t.product_count ?? '-'}</td>
+      <td>${dur}</td>
+      <td class="muted">${esc(t.created_at||'')}</td>
+    </tr>`;
+  }).join('') : `<tr><td colspan="7" class="empty">暂无任务</td></tr>`;
+}
+function goPage(p){curPage=p;loadTasks();}
+
+async function showTask(id){
+  try{
+    const r=await fetch('/api/walmart/tasks/'+id); const t=await r.json();
+    const res=t.result||{}; const urls=res.image_urls||[]; const products=res.products||[];
+    const p=t.params||{};
+    const grid = products.length ? '<div class="grid">'+products.map(pp=>`
+      <div class="pcard">
+        <img src="${pp.image_url ? '/api/walmart/image?u='+encodeURIComponent(pp.image_url) : ''}" loading="lazy" onerror="this.style.background='#fee'">
+        <div class="t">${esc(pp.title||'-')}</div>
+        <div class="m">${esc(pp.price||'')} ${pp.page?'· 第'+pp.page+'页':''}</div>
+      </div>`).join('')+'</div>' : '<div class="muted">暂无商品结果</div>';
+    $('modal').innerHTML=`<div class="sheet">
+      <div class="sheet-head">
+        <h2>#${t.id} · ${esc(t.seller_id||t.store_input)} <span class="pill ${t.status}">${STATUS_LABEL[t.status]||t.status}</span></h2>
+        <button class="x" onclick="closeModal()">×</button>
+      </div>
+      <div class="sheet-body">
+        <div class="section-t">请求内容</div>
+        <div class="kv">
+          <div class="k">店铺输入</div><div class="v mono">${esc(t.store_input)}</div>
+          <div class="k">参数</div><div class="v mono">${esc(JSON.stringify(p))}</div>
+        </div>
+        <div class="section-t">执行信息</div>
+        <div class="kv">
+          <div class="k">商品数</div><div class="v">${t.product_count ?? '-'}</div>
+          <div class="k">耗时</div><div class="v">${res.cost_seconds!=null?fmtDur(res.cost_seconds):'-'}</div>
+          <div class="k">重试</div><div class="v">${t.retry_count ?? 0}</div>
+          <div class="k">认领 / 创建</div><div class="v">${esc(t.claimed_at||'-')} / ${esc(t.created_at||'')}</div>
+          <div class="k">结果说明</div><div class="v">${esc(res.reason||'-')}</div>
+        </div>
+        ${t.error_msg?`<div class="err">${esc(t.error_msg)}</div>`:''}
+        <div class="section-t">图片链接（${urls.length} 条）
+          <button class="btn" onclick="copyUrls()">复制全部</button>
+          <a class="btn" href="https://www.walmart.com/seller/${esc(t.seller_id||'')}/cp/shopall" target="_blank">打开店铺页</a>
+        </div>
+        <textarea id="urls-area" readonly>${esc(urls.join('\n'))}</textarea>
+        <div class="section-t">商品卡片</div>
+        ${grid}
+        <details>
+          <summary>原始 JSON</summary>
+          <pre>${esc(JSON.stringify(res,null,2))}</pre>
+        </details>
+      </div>
+    </div>`;
+    $('modal').classList.add('open');
+  }catch(e){toast('加载失败: '+e);}
+}
+function copyUrls(){
+  const ta=$('urls-area'); if(!ta||!ta.value){toast('没有图片链接');return;}
+  ta.select(); document.execCommand('copy'); toast('已复制 '+ta.value.split('\n').length+' 条链接');
+}
+function closeModal(){$('modal').classList.remove('open');}
+
+/* ================= 节点池 ================= */
+async function loadPool(){
+  try{
+    const r=await fetch('/api/walmart/proxies'); const d=await r.json();
+    poolData=d;
+    const ratio = d.loaded_total ? (d.available/d.loaded_total*100).toFixed(0) : 0;
+    $('pool-foot').innerHTML=`<span class="muted">可用率 ${ratio}% · 在租 ${d.leased||0} · 文件 ${d.file_ips} IP · ${esc(d.file_note||'')} · 更新于 ${esc(d.checked_at||'')}</span>`;
+    $('pool-body').innerHTML = (d.segments||[]).map((s,i)=>{
+      const pct = s.total?Math.round(s.available/s.total*100):0;
+      const regions = [...new Set((s.ips||[]).map(x=>x.region).filter(Boolean))].join(',') || '-';
+      const tzs = (s.timezones||[]).join(', ') || '-';
+      const ips=(s.ips||[]).map(ip=>{
+        const idt = ip.identity || {};
+        const tips = [
+          ip.available ? '可用' : '冷却中 ' + fmtCool(ip.cooldown_remaining),
+          ip.region || '?', ip.timezone || '',
+          idt.renderer ? ('设备 ' + idt.renderer) : '',
+          idt.warm_cookie ? 'Cookie 热' : 'Cookie 无',
+          ip.leased_by ? ('租借 ' + ip.leased_by) : ''
+        ].filter(Boolean).join(' | ');
+        return `<span class="ipchip ${ip.available?'':'cool'}" title="${esc(tips)}">${ip.ip}${ip.available?'':'<span class="c">'+fmtCool(ip.cooldown_remaining)+'</span>'}${ip.leased_by?'<span class="c">租</span>':''}</span>`;
+      }).join('');
+      return `<tr class="expandable" onclick="toggleRow(${i})">
+        <td><span class="caret">▶</span></td>
+        <td class="mono">${esc(s.segment)}.x</td>
+        <td class="muted">${esc(regions)}<br><span style="font-size:11px">${esc(tzs)}</span></td>
+        <td>${s.available} / ${s.total}</td>
+        <td><div class="bar"><i style="width:${pct}%;background:${pct>=80?'var(--green)':pct>=40?'#d9a406':'var(--red)'}"></i></div></td>
+        <td>${s.cooldown}</td>
+        <td>${s.success}</td>
+        <td>${s.fail}</td>
+        <td>${fmtCool(s.max_cooldown)}</td>
+      </tr>
+      <tr class="iprow" id="iprow-${i}" style="display:none">
+        <td></td><td colspan="8"><div class="ipchips">${ips}</div></td>
+      </tr>`;
+    }).join('') || `<tr><td colspan="9" class="empty">节点池为空</td></tr>`;
+  }catch(e){}
+}
+function toggleRow(i){
+  const row=$('iprow-'+i);
+  if(!row) return;
+  const open=row.style.display!=='none';
+  row.style.display=open?'none':'';
+  const tr=row.previousElementSibling;
+  if(tr) tr.classList.toggle('open',!open);
+}
+
+/* ================= 最近事件 ================= */
+let _events = [];
+function evLabel(ev){
+  if (ev.task_id) return '#' + ev.task_id;
+  if (ev.ip) return ev.ip;
+  return '';
+}
+function pushEvent(ev){
+  if (!ev || !ev.event) return;
+  _events.unshift(ev);
+  if (_events.length > 60) _events.pop();
+  renderEvents();
+}
+function renderEvents(){
+  const box = $('event-feed');
+  if (!box) return;
+  if (!_events.length){ box.innerHTML = '<span class="muted">暂无事件</span>'; return; }
+  box.innerHTML = _events.map(ev=>{
+    const bad = ev.event.indexOf('task.failed') === 0 || ev.event.indexOf('proxy.banned') === 0;
+    const t = (ev.ts || '').split('T').pop();
+    const label = evLabel(ev);
+    const extra = ev.event === 'task.requeued' ? (' ' + fmtCool(ev.wait_seconds || 0)) :
+                  ev.event === 'proxy.banned' ? (' ' + fmtCool(ev.seconds || 0)) : '';
+    return `<span class="ipchip ${bad?'cool':''}" title="${esc(JSON.stringify(ev))}">${esc(t)} ${esc(ev.event)}${label?' '+esc(label):''}${esc(extra)}</span>`;
+  }).join('');
+}
+async function loadRecentEvents(){
+  try{
+    const r = await fetch('/api/walmart/events/recent?limit=30');
+    const d = await r.json();
+    _events = (d.items || []).reverse();
+    renderEvents();
+  }catch(e){}
+}
+
+/* ================= 事件 ================= */
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+/* 搜索：记录输入值（重渲染时保留） */
+document.addEventListener('input',e=>{if(e.target.id==='q'){window._q=e.target.value;renderTaskRows();}});
+
+/* ================= 事件流（SSE） ================= */
+let _es = null;
+let _debounce = null;
+function connectEvents(){
+  if(!window.EventSource) return;
+  try{
+    _es = new EventSource('/api/walmart/events');
+    _es.onopen = () => { $('refresh-note').textContent = '实时事件已连接'; };
+    _es.onmessage = (e) => {
+      let ev = null;
+      try{ ev = JSON.parse(e.data); }catch(_){ return; }
+      if(!ev || !ev.event) return;
+      if(ev.event.indexOf('task.')===0 || ev.event.indexOf('proxy.')===0) pushEvent(ev);
+      if(ev.event.indexOf('task.')===0){
+        clearTimeout(_debounce);
+        _debounce = setTimeout(()=>{ if(curTab==='tasks') loadTasks(); loadSummary(); }, 600);
+        if(ev.event==='task.success') toast('任务 #'+ev.task_id+' 成功（'+(ev.product_count||0)+' 商品）');
+        if(ev.event==='task.failed') toast('任务 #'+ev.task_id+' 失败');
+      }
+    };
+    _es.onerror = () => {
+      $('refresh-note').textContent = '事件流断开，回退轮询';
+      try{ _es.close(); }catch(_){}
+      _es = null;
+      setTimeout(connectEvents, 5000);
+    };
+  }catch(e){}
+}
+
+/* 启动 */
+setRefresh();
+refresh();
+connectEvents();
+loadRecentEvents();
+</script>
+</body>
+</html>

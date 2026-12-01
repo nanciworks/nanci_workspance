@@ -1,0 +1,37 @@
+# Caddy 反向代理示例（HTTPS + 健康检查；限流用 Caddy 插件或 nginx）
+# 1) 把 walmart-api.example.com 换成你的域名
+# 2) 应用侧 .env：WALMART_API_HOST=127.0.0.1、WALMART_TRUST_PROXY=1、WALMART_API_TOKEN=<强随机>
+# 3) 启动：caddy run --config deploy/Caddyfile
+
+{
+    email ops@example.com
+}
+
+walmart-api.example.com {
+    encode zstd gzip
+
+    # 只暴露 API 与健康检查；admin 面板仅本机直连
+    @admin path /admin*
+    respond @admin 403
+
+    reverse_proxy 127.0.0.1:8018 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+        health_uri /health/ready
+        health_interval 30s
+        health_timeout 5s
+    }
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    log {
+        output file C:\logs\caddy-walmart.log
+        format json
+    }
+}

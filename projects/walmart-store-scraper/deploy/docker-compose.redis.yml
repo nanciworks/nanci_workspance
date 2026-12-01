@@ -1,0 +1,21 @@
+// 多机共享 Redis（队列 + 事件 + 分布式 IP 租约）
+// 用法：docker compose -f deploy/docker-compose.redis.yml up -d
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: walmart-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "512mb",
+              "--maxmemory-policy", "noeviction"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  redis-data:
