@@ -7,6 +7,7 @@
 | 项目 | 简介 | 技术栈 | 目录 |
 | :--- | :--- | :--- | :--- |
 | **pyss_client** | 极简 Python Shadowsocks (AES-256-CFB) 本地 SOCKS5 TCP 客户端，含端点诊断与本地单元测试 | Python 3 · PyCryptodome · SOCKS5 | [projects/pyss_client](./projects/pyss_client) |
+| **walmart-store-scraper** | 沃尔玛（Walmart）店铺商品信息采集工具 | Python | [projects/walmart-store-scraper](./projects/walmart-store-scraper) |
 
 ## 新增项目规范
 
